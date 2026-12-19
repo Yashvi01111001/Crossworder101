@@ -18,17 +18,28 @@ crossword = [
     ['Q', 'G', 'K', 'I', 'T', 'E', 'F', 'L', 'O', 'S']
 ]
 
-directions = [(0,1), (1,0), (0,-1), (-1,0), (1,1), (-1,-1), (1,-1), (-1,1)]
+directions = [(0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)]
 
-def search_word(word):
-    for r in range(10):
-        for c in range(10):
-            if crossword[r][c] == word[0]:
+
+def search_word(word, grid=None):
+    """Return the positions of ``word`` in ``grid`` (all 8 directions).
+
+    Works for any rectangular grid, not just the built-in 10x10 one, and
+    returns no positions for an empty word instead of raising IndexError.
+    """
+    grid = crossword if grid is None else grid
+    if not word or not grid:
+        return {"word": word, "positions": []}
+
+    rows = len(grid)
+    for r in range(rows):
+        for c in range(len(grid[r])):
+            if grid[r][c] == word[0]:
                 for dr, dc in directions:
                     path = []
                     nr, nc = r, c
                     for i in range(len(word)):
-                        if 0 <= nr < 10 and 0 <= nc < 10 and crossword[nr][nc] == word[i]:
+                        if 0 <= nr < rows and 0 <= nc < len(grid[nr]) and grid[nr][nc] == word[i]:
                             path.append((nr, nc))
                             nr += dr
                             nc += dc
@@ -38,45 +49,28 @@ def search_word(word):
                         return {"word": word, "positions": path}
     return {"word": word, "positions": []}
 
-# def search_word(word):
-#     print(f"Searching for: {word}")  # Debugging
-#     for r in range(10):
-#         for c in range(10):
-#             if crossword[r][c] == word[0]:  # Found the first letter
-#                 print(f"First letter found at: ({r},{c})")  # Debugging
-#                 for dr, dc in directions:
-#                     path = []
-#                     nr, nc = r, c
-#                     for i in range(len(word)):
-#                         if 0 <= nr < 10 and 0 <= nc < 10 and crossword[nr][nc] == word[i]:
-#                             path.append((nr, nc))
-#                             nr += dr
-#                             nc += dc
-#                         else:
-#                             break
-#                     if len(path) == len(word):
-#                         print(f"Found {word} at {path}")  # Debugging
-#                         return {"word": word, "positions": path}
-#     print(f"{word} not found!")  # Debugging
-#     return {"word": word, "positions": []}
 
 @app.route('/', methods=['GET'])
 def home():
     return jsonify({"message": "Welcome to Crossworder101 API! Use POST to find words."})
 
+
 @app.route('/find', methods=['POST'])
 def find():
-    data = request.json
-    word = data.get("word")
-    print(f"Received word: {word}")  # Debugging
-    result = search_word(word.upper())
-    print(f"Search result: {result}")  # Debugging
-    return jsonify(result)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON, e.g. {\"word\": \"CAT\"}"}), 400
 
-# @app.route("/", methods=["GET"])  # Only handles GET requests
-# def home():
-#     print('in the home')
-#     return jsonify({"message": "Welcome to the home page"})
+    word = data.get("word")
+    if not isinstance(word, str) or not word.strip():
+        return jsonify({"error": "'word' is required and must be a non-empty string"}), 400
+
+    word = word.strip().upper()
+    if not word.isalpha():
+        return jsonify({"error": "'word' must contain letters only"}), 400
+
+    return jsonify(search_word(word))
+
 
 if __name__ == '__main__':
     app.run(debug=True)
